@@ -10,6 +10,7 @@ use App\Http\Resources\OfertaResource;
 use App\Models\Oferta;
 use App\Models\User;
 use App\Support\ApiResponse;
+use App\Support\ImageUploader;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -101,6 +102,10 @@ class OfertaController extends Controller
         $data['user_id'] = $user->id;
         $data['estado'] = Oferta::ESTADO_PENDIENTE;
 
+        if ($request->hasFile('imagen')) {
+            $data['imagen'] = ImageUploader::guardar($request->file('imagen'), 'ofertas');
+        }
+
         $oferta = Oferta::create($data)->load('empleador');
 
         return ApiResponse::created(
@@ -124,6 +129,11 @@ class OfertaController extends Controller
             $data['estado'] = Oferta::ESTADO_PENDIENTE;
         }
 
+        if ($request->hasFile('imagen')) {
+            ImageUploader::eliminar($oferta->imagen);
+            $data['imagen'] = ImageUploader::guardar($request->file('imagen'), 'ofertas');
+        }
+
         $oferta->update($data);
 
         return ApiResponse::success(
@@ -139,6 +149,7 @@ class OfertaController extends Controller
     {
         $this->autorizarGestion($request->user(), $oferta);
 
+        ImageUploader::eliminar($oferta->imagen);
         $oferta->delete();
 
         return ApiResponse::success(null, 'Oferta eliminada correctamente.');

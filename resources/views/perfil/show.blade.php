@@ -15,7 +15,12 @@
         <div class="col-lg-4">
             <div class="card">
                 <div class="card-body text-center">
-                    <div class="display-4 text-brand"><i class="bi bi-person-circle"></i></div>
+                    @if($user->foto)
+                        <img src="{{ asset($user->foto) }}" alt="{{ __('Foto de perfil') }}"
+                             class="rounded-circle object-fit-cover mx-auto" style="width: 96px; height: 96px;">
+                    @else
+                        <div class="display-4 text-brand"><i class="bi bi-person-circle"></i></div>
+                    @endif
                     <h5 class="mt-2 mb-1">{{ $user->nombreCompleto() }}</h5>
                     <span class="badge bg-brand">{{ __('role.'.$user->role) }}</span>
                     <p class="text-muted small mt-2 mb-0">{{ $user->email }}</p>

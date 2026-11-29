@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Oferta;
+use App\Support\ImageUploader;
 use Illuminate\Http\Request;
 
 class OfertaController extends Controller
@@ -78,6 +79,10 @@ class OfertaController extends Controller
         $data['user_id'] = $request->user()->id;
         $data['estado'] = Oferta::ESTADO_PENDIENTE;
 
+        if ($request->hasFile('imagen')) {
+            $data['imagen'] = ImageUploader::guardar($request->file('imagen'), 'ofertas');
+        }
+
         Oferta::create($data);
 
         return redirect()->route('empleador.ofertas.index')
@@ -105,6 +110,11 @@ class OfertaController extends Controller
         // Al editar, la oferta debe volver a moderación.
         $data['estado'] = Oferta::ESTADO_PENDIENTE;
 
+        if ($request->hasFile('imagen')) {
+            ImageUploader::eliminar($oferta->imagen);
+            $data['imagen'] = ImageUploader::guardar($request->file('imagen'), 'ofertas');
+        }
+
         $oferta->update($data);
 
         return redirect()->route('empleador.ofertas.index')
@@ -118,6 +128,7 @@ class OfertaController extends Controller
     {
         $this->autorizarPropietario($request, $oferta);
 
+        ImageUploader::eliminar($oferta->imagen);
         $oferta->delete();
 
         return redirect()->route('empleador.ofertas.index')
@@ -137,6 +148,7 @@ class OfertaController extends Controller
             'tipo_trabajo' => ['required', 'string', 'max:100'],
             'salario' => ['nullable', 'numeric', 'min:0'],
             'fecha_limite' => ['required', 'date', 'after_or_equal:today'],
+            'imagen' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
     }
 

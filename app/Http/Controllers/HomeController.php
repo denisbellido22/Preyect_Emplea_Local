@@ -51,7 +51,9 @@ class HomeController extends Controller
     /**
      * Empresas e instituciones con publicaciones visibles (máximo 8).
      *
-     * @return array<int, string>
+     * Cada entrada incluye el nombre y, cuando el perfil la tiene, su foto.
+     *
+     * @return array<int, array{nombre: string, foto: string|null}>
      */
     private function institucionesParticipantes(): array
     {
@@ -60,18 +62,29 @@ class HomeController extends Controller
             ->latest()
             ->take(40)
             ->get()
-            ->map(fn (Oferta $oferta) => $oferta->empleador?->empresa ?: $oferta->empleador?->nombreCompleto());
+            ->map(fn (Oferta $oferta) => $oferta->empleador)
+            ->filter()
+            ->map(fn (User $empleador) => [
+                'nombre' => $empleador->empresa ?: $empleador->nombreCompleto(),
+                'foto' => $empleador->foto,
+            ]);
 
         $instituciones = Oportunidad::publicadas()
             ->whereNotNull('institucion')
             ->latest()
             ->take(40)
-            ->pluck('institucion');
+            ->get()
+            ->map(fn (Oportunidad $oportunidad) => [
+                'nombre' => $oportunidad->institucion,
+                'foto' => null,
+            ]);
 
-        return $empresas
-            ->concat($instituciones)
-            ->filter(fn ($nombre) => filled($nombre))
-            ->unique()
+        // collect() evita que unique() intente usar getKey() de una colección
+        // Eloquent sobre elementos que son arreglos (causa del error 500).
+        return collect($empresas->all())
+            ->concat($instituciones->all())
+            ->filter(fn (array $institucion) => filled($institucion['nombre']))
+            ->unique(fn (array $institucion) => mb_strtolower($institucion['nombre']))
             ->take(8)
             ->values()
             ->all();

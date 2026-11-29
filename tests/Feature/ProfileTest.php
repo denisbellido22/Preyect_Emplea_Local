@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Oferta;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -162,6 +163,45 @@ class ProfileTest extends TestCase
         // El cambio se aplicó solo a la cuenta autenticada.
         $this->assertSame('Cuenta Modificada', $atacante->fresh()->name);
         $this->assertSame('postulante', $atacante->fresh()->role);
+    }
+
+    /** RF03: la foto de perfil se guarda y se muestra en la portada */
+    public function test_empleador_guarda_foto_de_perfil_y_aparece_en_la_portada(): void
+    {
+        $user = User::factory()->empleador()->create(['empresa' => 'Constructora Foto S.A.C.']);
+
+        Oferta::create([
+            'user_id' => $user->id,
+            'titulo' => 'Albañil con experiencia',
+            'descripcion' => 'Obra en Coracora.',
+            'requisitos' => 'Experiencia mínima de 1 año.',
+            'lugar' => 'Coracora',
+            'tipo_trabajo' => 'Tiempo completo',
+            'fecha_limite' => now()->addDays(10)->toDateString(),
+            'estado' => 'aprobado',
+        ]);
+
+        $this->actingAs($user)->put('/perfil', [
+            'name' => 'Constructora Foto',
+            'nombres' => 'Carlos',
+            'apellidos' => 'Pérez',
+            'email' => $user->email,
+            'empresa' => 'Constructora Foto S.A.C.',
+            'foto' => $this->pngSubible('perfil.png'),
+        ])->assertRedirect(route('perfil.show'));
+
+        $user->refresh();
+        $this->assertNotNull($user->foto);
+        $this->assertFileExists(public_path($user->foto));
+
+        try {
+            $this->get('/')
+                ->assertOk()
+                ->assertSee('Constructora Foto S.A.C.')
+                ->assertSee(asset($user->foto));
+        } finally {
+            @unlink(public_path($user->foto));
+        }
     }
 
     /** RF03 */

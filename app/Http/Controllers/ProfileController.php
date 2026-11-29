@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\ImageUploader;
 use App\Support\MailFailureReporter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -69,6 +70,7 @@ class ProfileController extends Controller
             'telefono' => ['nullable', 'string', 'max:20'],
             'distrito' => ['nullable', 'string', 'max:100'],
             'descripcion' => ['nullable', 'string', 'max:2000'],
+            'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
 
         if ($user->isPostulante()) {
@@ -82,6 +84,11 @@ class ProfileController extends Controller
         }
 
         $data = $request->validate($rules);
+
+        if ($request->hasFile('foto')) {
+            $data['foto'] = ImageUploader::guardar($request->file('foto'), 'perfiles');
+            ImageUploader::eliminar($user->getOriginal('foto'));
+        }
 
         $emailAnterior = $user->email;
 

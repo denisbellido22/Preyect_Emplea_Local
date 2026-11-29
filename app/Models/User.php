@@ -45,6 +45,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'profesion',
         'experiencia',
         'empresa',
+        'foto',
     ];
 
     /**

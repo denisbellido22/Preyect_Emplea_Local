@@ -9,9 +9,28 @@
                 <div class="card-body p-4">
                     <h4 class="mb-3"><i class="bi bi-pencil-square text-brand me-1"></i>{{ __('Editar perfil') }}</h4>
 
-                    <form action="{{ route('perfil.update') }}" method="POST">
+                    <form action="{{ route('perfil.update') }}" method="POST" enctype="multipart/form-data">
                         @csrf
                         @method('PUT')
+
+                        <div class="mb-4 d-flex align-items-center gap-3">
+                            @if($user->foto)
+                                <img src="{{ asset($user->foto) }}" alt="{{ __('Foto de perfil') }}"
+                                     class="rounded-circle object-fit-cover" style="width: 72px; height: 72px;">
+                            @else
+                                <span class="rounded-circle d-inline-flex align-items-center justify-content-center bg-brand text-white"
+                                      style="width: 72px; height: 72px; font-size: 1.8rem;">
+                                    {{ mb_strtoupper(mb_substr($user->nombreCompleto(), 0, 1)) }}
+                                </span>
+                            @endif
+                            <div class="flex-grow-1">
+                                <label for="foto" class="form-label mb-1">{{ __('Foto de perfil') }}</label>
+                                <input type="file" name="foto" id="foto" accept="image/jpeg,image/png,image/webp"
+                                       class="form-control @error('foto') is-invalid @enderror">
+                                @error('foto')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                <div class="form-text">{{ __('JPG, PNG o WEBP. Máximo 2 MB. Se mostrará en tu perfil y en la portada.') }}</div>
+                            </div>
+                        </div>
 
                         <div class="row">
                             <div class="col-md-6 mb-3">

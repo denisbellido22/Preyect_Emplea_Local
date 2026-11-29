@@ -10,7 +10,7 @@
                     <h4 class="mb-1"><i class="bi bi-pencil-square text-brand me-1"></i>{{ __('Editar oferta') }}</h4>
                     <p class="text-muted small mb-4">{{ __('Al guardar cambios, la oferta volverá al estado') }} <strong>{{ __('status.pendiente') }}</strong> {{ __('para su revisión.') }}</p>
 
-                    <form action="{{ route('empleador.ofertas.update', $oferta) }}" method="POST">
+                    <form action="{{ route('empleador.ofertas.update', $oferta) }}" method="POST" enctype="multipart/form-data">
                         @csrf
                         @method('PUT')
                         @include('empleador.ofertas._form', ['oferta' => $oferta])

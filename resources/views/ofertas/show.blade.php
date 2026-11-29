@@ -16,6 +16,9 @@
     <div class="row g-3">
         <div class="col-lg-8">
             <div class="card">
+                @if($oferta->imagen)
+                    <img src="{{ asset($oferta->imagen) }}" class="card-img-top object-cover" style="max-height: 320px;" alt="{{ $oferta->titulo }}">
+                @endif
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-start">
                         <h3 class="mb-1">{{ $oferta->titulo }}</h3>

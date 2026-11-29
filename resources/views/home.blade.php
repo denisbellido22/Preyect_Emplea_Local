@@ -317,8 +317,13 @@
             <div class="institution-grid">
                 @foreach($instituciones as $institucion)
                     <div class="institution-chip">
-                        <span class="institution-initial">{{ mb_strtoupper(mb_substr($institucion, 0, 1)) }}</span>
-                        <span class="institution-name">{{ $institucion }}</span>
+                        @if($institucion['foto'])
+                            <img src="{{ asset($institucion['foto']) }}" alt="{{ $institucion['nombre'] }}"
+                                 class="institution-avatar" loading="lazy">
+                        @else
+                            <span class="institution-initial">{{ mb_strtoupper(mb_substr($institucion['nombre'], 0, 1)) }}</span>
+                        @endif
+                        <span class="institution-name">{{ $institucion['nombre'] }}</span>
                     </div>
                 @endforeach
             </div>

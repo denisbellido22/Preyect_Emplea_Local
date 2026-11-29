@@ -214,10 +214,29 @@ observadores de `Oferta` y `Oportunidad` emiten eventos cuando una publicación 
 aprueba, se edita o se retira. El payload usa `App\Support\PublicacionPublica` y
 no contiene datos personales.
 
-Sin Reverb la web sigue funcionando; sólo se muestra el aviso “Reconectando”.
+Sin Reverb la web sigue funcionando con normalidad: el indicador “En vivo”
+simplemente no aparece y no se muestra ningún aviso de error.
 
 En local, `php artisan reverb:start` usa `127.0.0.1:8080`. En Docker, el
 contenedor `reverb` escucha en `0.0.0.0:8080` y se publica en el puerto `8080`.
+
+### Arranque automático en Windows
+
+`scripts/iniciar-reverb.bat` inicia Reverb y guarda su salida en
+`storage/logs/reverb.log`. Si el puerto `8080` ya está ocupado no abre un segundo
+proceso.
+
+Para que Reverb arranque solo al iniciar sesión en Windows:
+
+```bat
+scripts\instalar-autostart.bat
+```
+
+Ese script crea el acceso directo `Emplea Local - Reverb.lnk` en la carpeta de
+Inicio de Windows, que lanza `scripts/reverb-autostart.vbs` sin abrir consola.
+Para desactivarlo, borra ese acceso directo (`Win+R` → `shell:startup`).
+
+Recuerda que `composer run dev` ya levanta Reverb junto al resto de procesos.
 
 ---
 

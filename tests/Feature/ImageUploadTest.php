@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Oferta;
 use App\Models\Oportunidad;
 use App\Models\Publicidad;
 use App\Models\User;
@@ -42,6 +43,28 @@ class ImageUploadTest extends TestCase
         $this->assertNotNull($oportunidad->imagen);
         $this->assertFileExists(public_path($oportunidad->imagen));
         $this->archivosCreados[] = public_path($oportunidad->imagen);
+    }
+
+    /** RF18: la imagen de una oferta del empleador se guarda realmente */
+    public function test_oferta_guarda_imagen_real(): void
+    {
+        $empleador = User::factory()->empleador()->create();
+
+        $this->actingAs($empleador)->post(route('empleador.ofertas.store'), [
+            'titulo' => 'Oferta con imagen',
+            'descripcion' => 'Empleo con imagen.',
+            'requisitos' => 'Experiencia mínima de 1 año.',
+            'lugar' => 'Coracora',
+            'tipo_trabajo' => 'Tiempo completo',
+            'fecha_limite' => now()->addDays(10)->toDateString(),
+            'imagen' => $this->pngSubible('oferta.png'),
+        ]);
+
+        $oferta = Oferta::where('titulo', 'Oferta con imagen')->first();
+        $this->assertNotNull($oferta);
+        $this->assertNotNull($oferta->imagen);
+        $this->assertFileExists(public_path($oferta->imagen));
+        $this->archivosCreados[] = public_path($oferta->imagen);
     }
 
     /** RF18: la imagen de publicidad se guarda realmente */

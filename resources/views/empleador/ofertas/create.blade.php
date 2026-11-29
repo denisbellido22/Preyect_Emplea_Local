@@ -10,7 +10,7 @@
                     <h4 class="mb-1"><i class="bi bi-plus-circle text-brand me-1"></i>{{ __('Nueva oferta laboral') }}</h4>
                     <p class="text-muted small mb-4">{{ __('La oferta se guardará con estado') }} <strong>{{ __('status.pendiente') }}</strong> {{ __('hasta que el administrador la apruebe.') }}</p>
 
-                    <form action="{{ route('empleador.ofertas.store') }}" method="POST">
+                    <form action="{{ route('empleador.ofertas.store') }}" method="POST" enctype="multipart/form-data">
                         @csrf
                         @include('empleador.ofertas._form', ['oferta' => null])
 

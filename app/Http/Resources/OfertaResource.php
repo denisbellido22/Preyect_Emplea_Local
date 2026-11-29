@@ -30,6 +30,7 @@ class OfertaResource extends JsonResource
             'tipo_trabajo' => $this->tipo_trabajo,
             'salario' => $this->salario !== null ? (float) $this->salario : null,
             'fecha_limite' => optional($this->fecha_limite)->toDateString(),
+            'imagen' => $this->imagen ? asset($this->imagen) : null,
             'estado' => $this->estado,
             'estado_label' => __('status.'.$this->estado),
             'empleador' => $this->whenLoaded('empleador', fn () => [

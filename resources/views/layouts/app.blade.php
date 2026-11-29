@@ -406,6 +406,10 @@
             display: inline-flex; align-items: center; justify-content: center;
             background: linear-gradient(135deg, #0f766e, #14b8a6); color: #fff; font-weight: 800;
         }
+        .institution-avatar {
+            flex: none; width: 34px; height: 34px; border-radius: 50%;
+            object-fit: cover; border: 1px solid #e8eeec; background: #f1f5f9;
+        }
 
         .benefit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
         .benefit-card {

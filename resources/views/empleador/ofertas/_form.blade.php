@@ -56,3 +56,16 @@
         @error('fecha_limite')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
 </div>
+
+<div class="mb-3">
+    <label for="imagen" class="form-label">{{ __('Imagen (JPG, JPEG, PNG, WEBP · máx. 2 MB)') }}</label>
+    <input type="file" name="imagen" id="imagen" accept=".jpg,.jpeg,.png,.webp"
+           class="form-control @error('imagen') is-invalid @enderror">
+    @error('imagen')<div class="invalid-feedback">{{ $message }}</div>@enderror
+    @if(!empty($oferta?->imagen))
+        <div class="mt-2">
+            <img src="{{ asset($oferta->imagen) }}" alt="{{ __('Imagen actual') }}" class="rounded object-cover" style="height: 90px;">
+            <div class="form-text">{{ __('Imagen actual. Sube otra para reemplazarla.') }}</div>
+        </div>
+    @endif
+</div>

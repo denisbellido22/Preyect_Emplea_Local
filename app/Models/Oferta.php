@@ -28,6 +28,7 @@ class Oferta extends Model
         'tipo_trabajo',
         'salario',
         'fecha_limite',
+        'imagen',
         'estado',
     ];
 

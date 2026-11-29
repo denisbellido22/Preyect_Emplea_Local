@@ -262,20 +262,18 @@ function iniciarTiempoReal(seccion) {
         window.setTimeout(() => aviso.remove(), 6000);
     };
 
+    // Sólo se avisa si se pierde una conexión que ya estaba funcionando. Si
+    // Reverb no está disponible desde el inicio, la portada sigue igual de
+    // limpia y Pusher reintenta en segundo plano sin mostrar errores.
+    let conexionEstablecida = false;
+
     const mostrarConexion = (estado) => {
         if (!aviso || !indicador) {
             return;
         }
 
-        const mensajes = {
-            connecting: 'Conectando al servicio en tiempo real…',
-            connected: 'Tiempo real activo',
-            unavailable: 'Sin conexión en tiempo real. Reintentando…',
-            disconnected: 'Conexión en tiempo real perdida. Reintentando…',
-            failed: 'No se pudo conectar al servicio en tiempo real. La página sigue disponible.',
-        };
-
         if (estado === 'connected') {
+            conexionEstablecida = true;
             aviso.hidden = true;
             indicador.hidden = false;
             indicador.dataset.estado = 'conectado';
@@ -284,7 +282,15 @@ function iniciarTiempoReal(seccion) {
             return;
         }
 
-        aviso.textContent = mensajes[estado] || mensajes.unavailable;
+        if (!conexionEstablecida) {
+            // Aún no hubo conexión: no se muestra ningún aviso de error.
+            aviso.hidden = true;
+            indicador.hidden = true;
+
+            return;
+        }
+
+        aviso.textContent = 'Se perdió la conexión en tiempo real. Reintentando…';
         aviso.hidden = false;
         indicador.hidden = false;
         indicador.dataset.estado = 'desconectado';

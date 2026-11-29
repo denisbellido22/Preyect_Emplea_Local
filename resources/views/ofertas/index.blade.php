@@ -36,6 +36,9 @@
             @foreach($ofertas as $oferta)
                 <div class="col-md-6 col-lg-4">
                     <div class="card h-100">
+                        @if($oferta->imagen)
+                            <img src="{{ asset($oferta->imagen) }}" class="card-img-top object-cover" style="height: 170px;" alt="{{ $oferta->titulo }}">
+                        @endif
                         <div class="card-body d-flex flex-column">
                             <h5 class="card-title mb-1">{{ $oferta->titulo }}</h5>
                             <p class="text-muted small mb-2">

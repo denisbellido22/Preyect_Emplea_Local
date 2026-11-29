@@ -80,7 +80,7 @@ class PublicacionPublica
             'salario' => $oferta->salario !== null
                 ? 'S/ '.number_format((float) $oferta->salario, 2)
                 : null,
-            'imagen' => null,
+            'imagen' => $oferta->imagen ? asset($oferta->imagen) : null,
             'publicado_en' => optional($oferta->created_at)->toIso8601String(),
             'publicado_legible' => optional($oferta->created_at)->format('d/m/Y H:i'),
             'publicado_relativo' => optional($oferta->created_at)

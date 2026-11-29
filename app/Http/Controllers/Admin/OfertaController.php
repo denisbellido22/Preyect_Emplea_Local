@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Oferta;
+use App\Support\ImageUploader;
 use Illuminate\Http\Request;
 
 class OfertaController extends Controller
@@ -69,7 +70,13 @@ class OfertaController extends Controller
             'salario' => ['nullable', 'numeric', 'min:0'],
             'fecha_limite' => ['required', 'date'],
             'estado' => ['required', 'in:pendiente,aprobado,rechazado'],
+            'imagen' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
+
+        if ($request->hasFile('imagen')) {
+            ImageUploader::eliminar($oferta->imagen);
+            $data['imagen'] = ImageUploader::guardar($request->file('imagen'), 'ofertas');
+        }
 
         $oferta->update($data);
 
@@ -82,6 +89,7 @@ class OfertaController extends Controller
      */
     public function destroy(Oferta $oferta)
     {
+        ImageUploader::eliminar($oferta->imagen);
         $oferta->delete();
 
         return back()->with('success', __('Oferta eliminada correctamente.'));

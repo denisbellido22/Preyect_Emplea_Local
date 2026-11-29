@@ -29,6 +29,7 @@ class StoreOfertaRequest extends FormRequest
             'tipo_trabajo' => ['required', 'string', 'max:100'],
             'salario' => ['nullable', 'numeric', 'min:0'],
             'fecha_limite' => ['required', 'date', 'after_or_equal:today'],
+            'imagen' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
     }
 
