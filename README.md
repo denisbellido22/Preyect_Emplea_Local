@@ -2,10 +2,10 @@
 
 **Conectando oportunidades laborales en Parinacochas**
 
-Sistema web desarrollado en **Laravel 12** con **SQLite** y **PHP 8.2+**. Incluye
+Sistema web desarrollado en **Laravel 12** con **SQLite** y **PHP 8.4+**. Incluye
 interfaz web completa, **API REST con autenticación por tokens (Laravel Sanctum)**,
-WebSockets en tiempo real con **Laravel Reverb + Laravel Echo** y ejecución
-completa mediante **Docker**.
+**documentación Swagger/OpenAPI**, WebSockets en tiempo real con **Laravel Reverb +
+Laravel Echo** y ejecución completa mediante **Docker**.
 
 ---
 
@@ -13,7 +13,8 @@ completa mediante **Docker**.
 
 ### Ejecución local
 
-- PHP >= 8.2 (extensiones `pdo_sqlite`, `sqlite3`, `mbstring`, `openssl`)
+- PHP >= 8.4 (extensiones `pdo_sqlite`, `sqlite3`, `mbstring`, `openssl`)
+  (`composer.lock` incluye Symfony 8, que requiere PHP 8.4.1 o superior)
 - Composer 2
 - Node.js 20.19+ (probado con Node 22) y npm
 
@@ -48,13 +49,27 @@ base es nueva.
 Abrir:
 
 - Aplicación: **http://localhost:8000**
+- Swagger UI: **http://localhost:8000/api/documentation**
 - WebSocket (Reverb): **ws://localhost:8080**
+
+Desde otra computadora de la misma red, sustituye `localhost` por la IP LAN del
+equipo servidor (por ejemplo `http://192.168.1.50:8000`). El frontend detecta esa
+IP automáticamente para el WebSocket, sin editar código ni reconstruir la imagen.
+
+### Scripts de Windows
+
+| Script | Función |
+|--------|---------|
+| `scripts\docker-iniciar.bat` | Enciende todos los servicios (y libera el puerto 8080 si había un Reverb local) |
+| `scripts\docker-actualizar.bat` | Reconstruye imágenes y recrea contenedores |
+| `scripts\docker-apagar.bat` | Apaga los contenedores conservando la base de datos |
+| `scripts\desinstalar-autostart.bat` | Quita el Reverb automático de Windows (recomendado al usar Docker) |
 
 ### 3. Servicios
 
 | Servicio | Función | Puerto |
 |----------|---------|--------|
-| `app` | PHP-FPM 8.3 + Laravel 12; ejecuta migraciones seguras | interno `9000` |
+| `app` | PHP-FPM 8.4 + Laravel 12; ejecuta migraciones seguras | interno `9000` |
 | `nginx` | Servidor web, archivos estáticos y FastCGI a `app:9000` | `8000` |
 | `reverb` | Servidor Laravel Reverb (WebSockets) | `8080` |
 | `queue` | Worker de colas (`queue:work`, driver `database`) | — |
@@ -107,19 +122,25 @@ REVERB_SERVER_PORT=8080
 BROADCAST_CONNECTION=reverb
 ```
 
-El navegador usa una dirección **pública distinta**, incrustada al compilar el
-frontend con Vite:
+El navegador usa una dirección **pública distinta**. Laravel la envía en
+etiquetas `<meta>` en cada petición; Vite **no** incrusta ninguna IP:
 
 ```dotenv
-DOCKER_REVERB_HOST=localhost
-DOCKER_REVERB_PORT=8080
-DOCKER_REVERB_SCHEME=http
-VITE_REVERB_APP_KEY=${REVERB_APP_KEY}
+REVERB_PUBLIC_HOST=          # vacío = hostname con el que se abrió la página
+REVERB_PUBLIC_PORT=8080
+REVERB_PUBLIC_SCHEME=        # vacío = mismo esquema http/https de la página
 ```
 
-Si cambias `REVERB_APP_KEY`, el host público o el puerto, reconstruye la imagen
-(`docker compose up -d --build`) porque los valores `VITE_*` forman parte del
-bundle.
+Así, la misma imagen funciona en `localhost`, en `192.168.1.50` o en otro host
+sin recompilar. Sólo define `REVERB_PUBLIC_HOST` si el WebSocket vive en un
+dominio/puerto distinto. En Docker se puede ajustar con
+`DOCKER_REVERB_PUBLIC_HOST`, `DOCKER_REVERB_PORT` y `DOCKER_REVERB_SCHEME`.
+
+> **Importante:** no debe haber otro Reverb escuchando el puerto 8080 (por
+ejemplo el autostart de Windows) mientras Docker está encendido. Dos servidores
+en el mismo puerto hacen que algunos navegadores se conecten al equivocado y no
+reciban eventos. Ejecuta `scripts\desinstalar-autostart.bat` si vas a usar
+Docker, o `scripts\iniciar-reverb.bat` sólo en el modo local sin Docker.
 
 ### 6. Persistencia
 
@@ -207,6 +228,38 @@ validan por rol **y** por propiedad del recurso.
 
 ---
 
+## Swagger (OpenAPI)
+
+La documentación usa **L5-Swagger** (`darkaonline/l5-swagger`) y se genera desde
+los archivos de `app/OpenApi` (`EmpleaLocalApi.php`, `Paths.php`, `Schemas.php`).
+Describe los endpoints reales de `routes/api.php`, sus parámetros, respuestas,
+ejemplos JSON, errores y el token Bearer de Sanctum.
+
+- **Swagger UI:** `http://localhost:8000/api/documentation`
+- **Especificación JSON:** `http://localhost:8000/docs` (también en
+  `storage/api-docs/api-docs.json`)
+
+Tras cambiar anotaciones:
+
+```bash
+# En local
+php artisan l5-swagger:generate
+
+# Dentro de Docker
+docker compose exec app php artisan l5-swagger:generate
+```
+
+Para probar un endpoint protegido con **Try it out**:
+
+1. Ejecuta `POST /api/auth/login` con un usuario de prueba y copia `data.token`.
+2. Pulsa **Authorize** y pega sólo el token (sin la palabra `Bearer`).
+3. Ejecuta el endpoint deseado; Swagger enviará `Authorization: Bearer <token>`.
+
+La portada de Swagger respeta el host desde el que se abre, por lo que también
+funciona desde otra computadora con `http://IP-LAN:8000/api/documentation`.
+
+---
+
 ## WebSockets (Laravel Reverb)
 
 La portada escucha el canal público `publicaciones` con Laravel Echo. Los
@@ -214,11 +267,49 @@ observadores de `Oferta` y `Oportunidad` emiten eventos cuando una publicación 
 aprueba, se edita o se retira. El payload usa `App\Support\PublicacionPublica` y
 no contiene datos personales.
 
-Sin Reverb la web sigue funcionando con normalidad: el indicador “En vivo”
-simplemente no aparece y no se muestra ningún aviso de error.
+El indicador de la portada refleja el estado real de la conexión:
 
-En local, `php artisan reverb:start` usa `127.0.0.1:8080`. En Docker, el
+| Color | Estado | Significado |
+|-------|--------|-------------|
+| Verde | `conectado` | WebSocket conectado; se reciben publicaciones al instante |
+| Amarillo | `reconectando` | Conectando o reintentando tras una caída |
+| Rojo | `desconectado` | No se pudo conectar con el servidor WebSocket |
+
+Pusher-js reintenta automáticamente con espera progresiva y se fuerza un intento
+inmediato al recuperar la conexión de red. Nunca se muestra “En vivo” si el
+WebSocket no está realmente conectado.
+
+En local, `php artisan reverb:start` escucha en `0.0.0.0:8080`. En Docker, el
 contenedor `reverb` escucha en `0.0.0.0:8080` y se publica en el puerto `8080`.
+El navegador se conecta a `ws://<hostname-de-la-pagina>:8080`, de modo que al
+abrir la aplicación por IP LAN los demás equipos usan esa misma IP.
+
+### Comprobar WebSockets desde otra computadora
+
+En el equipo servidor, con Docker encendido:
+
+```bash
+# Debe mostrar una conexión LISTENING en 0.0.0.0:8080
+docker compose ps
+netstat -ano | findstr ":8080"
+
+# Prueba de suscripción y recepción de un evento real
+# (usa la IP LAN del servidor, no localhost)
+KEY=<REVERB_APP_KEY> HOST=192.168.1.50 node tests/manual/ws-listen.mjs
+```
+
+Mientras el listener espera, publica una oferta aprobada o una beca desde el
+panel. Debe aparecer `RECIBIDO publicacion.publicada` en la consola.
+
+Si no conecta desde otro equipo:
+
+1. Permite los puertos **8000** y **8080** en el Firewall de Windows
+   (Reglas de entrada → TCP).
+2. Confirma que ambos equipos están en la misma red y que la IP es correcta
+   (`ipconfig`).
+3. Verifica que el puerto 8080 lo escucha Docker y no un Reverb local.
+4. Abre `http://IP:8000` en el otro equipo y revisa la consola del navegador:
+   debe aparecer `Tiempo real: conectando a ws://IP:8080`.
 
 ### Arranque automático en Windows
 
@@ -234,7 +325,11 @@ scripts\instalar-autostart.bat
 
 Ese script crea el acceso directo `Emplea Local - Reverb.lnk` en la carpeta de
 Inicio de Windows, que lanza `scripts/reverb-autostart.vbs` sin abrir consola.
-Para desactivarlo, borra ese acceso directo (`Win+R` → `shell:startup`).
+Para desactivarlo: `scripts\desinstalar-autostart.bat` (o borra el acceso
+directo desde `Win+R` → `shell:startup`).
+
+> Si el proyecto se ejecuta con Docker, **desactiva el autostart**: el
+> contenedor `reverb` ya cumple esa función y el puerto 8080 no debe compartirse.
 
 Recuerda que `composer run dev` ya levanta Reverb junto al resto de procesos.
 

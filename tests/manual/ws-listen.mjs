@@ -1,7 +1,10 @@
 // Listener manual por WebSocket real (protocolo Pusher de Reverb).
-// Uso: KEY=... node tests/manual/ws-listen.mjs
+// Uso local:        KEY=... node tests/manual/ws-listen.mjs
+// Uso desde la LAN: HOST=192.168.1.50 KEY=... node tests/manual/ws-listen.mjs
 const key = process.env.KEY;
-const url = `ws://127.0.0.1:8080/app/${key}?protocol=7&client=emplea-local-check&version=1.0&flash=false`;
+const host = process.env.HOST || '127.0.0.1';
+const port = process.env.PORT || '8080';
+const url = `ws://${host}:${port}/app/${key}?protocol=7&client=emplea-local-check&version=1.0&flash=false`;
 
 console.log('CONECTANDO', url.replace(key, '***'));
 
@@ -17,6 +20,7 @@ ws.onopen = () => {
 
 ws.onmessage = (evento) => {
     const mensaje = JSON.parse(evento.data);
+    console.log('RAW', evento.data);
 
     if (mensaje.event === 'pusher:connection_established') {
         console.log('ESTABLECIDO', mensaje.data);
@@ -45,4 +49,4 @@ ws.onerror = (error) => {
 setTimeout(() => {
     console.log('TIMEOUT sin eventos');
     process.exit(1);
-}, 25000);
+}, Number(process.env.TIMEOUT || 25000));

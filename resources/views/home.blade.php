@@ -148,9 +148,10 @@
                 </p>
             </div>
             <div class="section-heading-side">
-                <span id="realtime-indicador" class="live-indicator" hidden>
+                {{-- Refleja el estado real del WebSocket: verde conectado, amarillo reconectando, rojo desconectado. --}}
+                <span id="realtime-indicador" class="live-indicator" data-estado="reconectando" role="status" aria-live="polite">
                     <span class="live-dot" aria-hidden="true"></span>
-                    <span class="live-text">{{ __('En vivo') }}</span>
+                    <span class="live-text">{{ __('Conectando…') }}</span>
                 </span>
                 <span class="section-count"><span id="oportunidades-contador">{{ $totalPublicaciones }}</span> {{ __('publicaciones') }}</span>
             </div>

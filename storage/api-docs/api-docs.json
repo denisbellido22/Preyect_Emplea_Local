@@ -1,0 +1,4101 @@
+{
+    "openapi": "3.0.0",
+    "info": {
+        "title": "Emplea Local API",
+        "description": "API REST de Emplea Local: ofertas de empleo, oportunidades (becas, convocatorias,\nexámenes, prácticas, cursos, charlas y eventos), autenticación con tokens de\nLaravel Sanctum y postulaciones.\n\nFormato uniforme de respuesta:\n\n- Éxito: `{ \"success\": true, \"message\": \"...\", \"data\": ..., \"meta\": {...} }`\n- Error: `{ \"success\": false, \"message\": \"...\", \"errors\": {...} }`\n\nLas rutas públicas no requieren token. Las rutas protegidas reciben la cabecera\n`Authorization: Bearer <token>`; el token se obtiene en `POST /api/auth/login`.",
+        "version": "1.0.0"
+    },
+    "servers": [
+        {
+            "url": "/",
+            "description": "Servidor actual (mismo host y puerto donde se abre Swagger UI)"
+        }
+    ],
+    "paths": {
+        "/api/publicaciones": {
+            "get": {
+                "tags": [
+                    "Público"
+                ],
+                "summary": "Listar publicaciones de la portada",
+                "description": "Devuelve ofertas aprobadas y oportunidades publicadas en un formato público unificado (sin datos de contacto).",
+                "operationId": "publicacionesIndex",
+                "parameters": [
+                    {
+                        "name": "tipo_publicacion",
+                        "in": "query",
+                        "description": "Limita el resultado a ofertas u oportunidades.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "oferta",
+                                "oportunidad"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "categoria",
+                        "in": "query",
+                        "description": "Categoría exacta: empleo, beca, convocatoria, examen, practica, capacitacion, curso, charla, evento u otra.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Búsqueda por título, descripción, institución o lugar.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Número de página.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "default": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Elementos por página (máximo 50).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50,
+                            "default": 10
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Listado paginado de publicaciones.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Publicacion"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                },
+                                "example": {
+                                    "success": true,
+                                    "message": "Publicaciones obtenidas correctamente.",
+                                    "data": [
+                                        {
+                                            "key": "oferta:12",
+                                            "tipo_publicacion": "oferta",
+                                            "id": 12,
+                                            "categoria": "empleo",
+                                            "categoria_label": "Empleo",
+                                            "titulo": "Asistente administrativo",
+                                            "descripcion": "Atención al cliente y gestión de documentos.",
+                                            "institucion": "Textiles Andinos SAC",
+                                            "lugar": "Lima",
+                                            "salario": "S/ 1,500.00",
+                                            "publicado_en": "2026-11-24T10:30:00+00:00",
+                                            "estado": "aprobado",
+                                            "url": "http://localhost/ofertas/12",
+                                            "orden": 1763980200
+                                        }
+                                    ],
+                                    "meta": {
+                                        "current_page": 1,
+                                        "per_page": 10,
+                                        "last_page": 1,
+                                        "total": 1,
+                                        "from": 1,
+                                        "to": 1
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Publicaciones"
+                ],
+                "summary": "Crear una oferta o una oportunidad",
+                "description": "Si tipo_publicacion=oferta (por defecto) se exige rol empleador y correo verificado; la oferta queda pendiente de aprobación. Si tipo_publicacion=oportunidad se exige rol administrador. Puede enviarse JSON o multipart/form-data cuando se adjunta imagen.",
+                "operationId": "publicacionesStore",
+                "requestBody": {
+                    "description": "Campos de OfertaInput cuando tipo_publicacion=oferta; campos de OportunidadInput cuando tipo_publicacion=oportunidad.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "tipo_publicacion": {
+                                        "type": "string",
+                                        "enum": [
+                                            "oferta",
+                                            "oportunidad"
+                                        ],
+                                        "default": "oferta",
+                                        "example": "oferta"
+                                    },
+                                    "titulo": {
+                                        "type": "string",
+                                        "maxLength": 150,
+                                        "example": "Asistente administrativo"
+                                    },
+                                    "descripcion": {
+                                        "type": "string",
+                                        "maxLength": 5000,
+                                        "example": "Atención al cliente y gestión de documentos."
+                                    },
+                                    "requisitos": {
+                                        "type": "string",
+                                        "description": "Obligatorio en ofertas.",
+                                        "maxLength": 5000,
+                                        "example": "Estudios técnicos, manejo de Excel."
+                                    },
+                                    "lugar": {
+                                        "type": "string",
+                                        "description": "Obligatorio en ofertas.",
+                                        "maxLength": 150,
+                                        "example": "Lima"
+                                    },
+                                    "tipo_trabajo": {
+                                        "type": "string",
+                                        "description": "Obligatorio en ofertas.",
+                                        "maxLength": 100,
+                                        "example": "tiempo_completo"
+                                    },
+                                    "salario": {
+                                        "type": "number",
+                                        "format": "float",
+                                        "nullable": true,
+                                        "minimum": 0,
+                                        "example": 1500
+                                    },
+                                    "fecha_limite": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "description": "Obligatorio en ofertas; debe ser hoy o una fecha futura.",
+                                        "example": "2026-12-31"
+                                    },
+                                    "tipo": {
+                                        "type": "string",
+                                        "description": "Obligatorio en oportunidades.",
+                                        "enum": [
+                                            "beca",
+                                            "charla",
+                                            "capacitacion",
+                                            "curso",
+                                            "evento",
+                                            "otra",
+                                            "convocatoria",
+                                            "examen",
+                                            "practica"
+                                        ],
+                                        "example": "beca"
+                                    },
+                                    "institucion": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "maxLength": 150
+                                    },
+                                    "fecha": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "nullable": true
+                                    },
+                                    "enlace": {
+                                        "type": "string",
+                                        "format": "uri",
+                                        "nullable": true,
+                                        "maxLength": 255
+                                    },
+                                    "estado": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "enum": [
+                                            "publicado",
+                                            "borrador"
+                                        ]
+                                    },
+                                    "imagen": {
+                                        "type": "string",
+                                        "format": "binary",
+                                        "nullable": true
+                                    }
+                                },
+                                "required": [
+                                    "titulo",
+                                    "descripcion"
+                                ]
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Publicación creada (oferta pendiente u oportunidad publicada).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "oneOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/Oferta"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/Oportunidad"
+                                                        }
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "El rol no permite publicar ese tipo o el correo no está verificado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Datos inválidos.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/publicaciones/{tipo}/{id}": {
+            "get": {
+                "tags": [
+                    "Público"
+                ],
+                "summary": "Ver el detalle de una publicación",
+                "description": "Detalle público de una oferta aprobada o de una oportunidad publicada. Las publicaciones pendientes sólo son visibles para su dueño o un administrador autenticado.",
+                "operationId": "publicacionesShow",
+                "parameters": [
+                    {
+                        "name": "tipo",
+                        "in": "path",
+                        "description": "Tipo de publicación.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "oferta",
+                                "oportunidad"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "Identificador de la oferta u oportunidad.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Publicación encontrada.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Publicacion"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La publicación no existe o no está disponible.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "tags": [
+                    "Publicaciones"
+                ],
+                "summary": "Actualizar una publicación con PUT",
+                "description": "El empleador sólo puede modificar sus propias ofertas (vuelven a estado pendiente); el administrador gestiona ofertas y oportunidades.",
+                "operationId": "publicacionesUpdatePut",
+                "parameters": [
+                    {
+                        "name": "tipo",
+                        "in": "path",
+                        "description": "Tipo de publicación.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "oferta",
+                                "oportunidad"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "Identificador de la publicación.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "titulo": {
+                                        "type": "string",
+                                        "maxLength": 150
+                                    },
+                                    "descripcion": {
+                                        "type": "string",
+                                        "maxLength": 5000
+                                    },
+                                    "requisitos": {
+                                        "type": "string",
+                                        "maxLength": 5000
+                                    },
+                                    "lugar": {
+                                        "type": "string",
+                                        "maxLength": 150
+                                    },
+                                    "tipo_trabajo": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                    },
+                                    "salario": {
+                                        "type": "number",
+                                        "format": "float",
+                                        "nullable": true,
+                                        "minimum": 0
+                                    },
+                                    "fecha_limite": {
+                                        "type": "string",
+                                        "format": "date"
+                                    },
+                                    "tipo": {
+                                        "type": "string",
+                                        "enum": [
+                                            "beca",
+                                            "charla",
+                                            "capacitacion",
+                                            "curso",
+                                            "evento",
+                                            "otra",
+                                            "convocatoria",
+                                            "examen",
+                                            "practica"
+                                        ]
+                                    },
+                                    "institucion": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "maxLength": 150
+                                    },
+                                    "fecha": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "nullable": true
+                                    },
+                                    "enlace": {
+                                        "type": "string",
+                                        "format": "uri",
+                                        "nullable": true,
+                                        "maxLength": 255
+                                    },
+                                    "estado": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "enum": [
+                                            "publicado",
+                                            "borrador"
+                                        ]
+                                    },
+                                    "imagen": {
+                                        "type": "string",
+                                        "format": "binary",
+                                        "nullable": true
+                                    }
+                                },
+                                "required": [
+                                    "titulo",
+                                    "descripcion"
+                                ]
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Publicación actualizada.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "oneOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/Oferta"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/Oportunidad"
+                                                        }
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "No tienes permiso sobre esta publicación.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La publicación no existe.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Datos inválidos.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "patch": {
+                "tags": [
+                    "Publicaciones"
+                ],
+                "summary": "Actualizar una publicación con PATCH",
+                "description": "Mismo comportamiento que PUT: se validan y envían los campos de la publicación.",
+                "operationId": "publicacionesUpdatePatch",
+                "parameters": [
+                    {
+                        "name": "tipo",
+                        "in": "path",
+                        "description": "Tipo de publicación.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "oferta",
+                                "oportunidad"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "Identificador de la publicación.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "titulo": {
+                                        "type": "string",
+                                        "maxLength": 150
+                                    },
+                                    "descripcion": {
+                                        "type": "string",
+                                        "maxLength": 5000
+                                    },
+                                    "requisitos": {
+                                        "type": "string",
+                                        "maxLength": 5000
+                                    },
+                                    "lugar": {
+                                        "type": "string",
+                                        "maxLength": 150
+                                    },
+                                    "tipo_trabajo": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                    },
+                                    "salario": {
+                                        "type": "number",
+                                        "format": "float",
+                                        "nullable": true,
+                                        "minimum": 0
+                                    },
+                                    "fecha_limite": {
+                                        "type": "string",
+                                        "format": "date"
+                                    },
+                                    "tipo": {
+                                        "type": "string",
+                                        "enum": [
+                                            "beca",
+                                            "charla",
+                                            "capacitacion",
+                                            "curso",
+                                            "evento",
+                                            "otra",
+                                            "convocatoria",
+                                            "examen",
+                                            "practica"
+                                        ]
+                                    },
+                                    "institucion": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "maxLength": 150
+                                    },
+                                    "fecha": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "nullable": true
+                                    },
+                                    "enlace": {
+                                        "type": "string",
+                                        "format": "uri",
+                                        "nullable": true,
+                                        "maxLength": 255
+                                    },
+                                    "estado": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "enum": [
+                                            "publicado",
+                                            "borrador"
+                                        ]
+                                    },
+                                    "imagen": {
+                                        "type": "string",
+                                        "format": "binary",
+                                        "nullable": true
+                                    }
+                                },
+                                "required": [
+                                    "titulo",
+                                    "descripcion"
+                                ]
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Publicación actualizada.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "oneOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/Oferta"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/Oportunidad"
+                                                        }
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "No tienes permiso sobre esta publicación.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La publicación no existe.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Datos inválidos.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Publicaciones"
+                ],
+                "summary": "Eliminar una publicación",
+                "operationId": "publicacionesDestroy",
+                "parameters": [
+                    {
+                        "name": "tipo",
+                        "in": "path",
+                        "description": "Tipo de publicación.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "oferta",
+                                "oportunidad"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "Identificador de la publicación.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Publicación eliminada correctamente.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiSuccess"
+                                },
+                                "example": {
+                                    "success": true,
+                                    "message": "Oferta eliminada correctamente."
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "No tienes permiso sobre esta publicación.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La publicación no existe.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/ofertas/recientes": {
+            "get": {
+                "tags": [
+                    "Ofertas"
+                ],
+                "summary": "Últimas ofertas aprobadas",
+                "description": "Devuelve las ofertas aprobadas más recientes, sin paginación.",
+                "operationId": "ofertasRecientes",
+                "parameters": [
+                    {
+                        "name": "limite",
+                        "in": "query",
+                        "description": "Cantidad de ofertas (máximo 50).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50,
+                            "default": 10
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Ofertas recientes.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Oferta"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/ofertas": {
+            "get": {
+                "tags": [
+                    "Ofertas"
+                ],
+                "summary": "Listar ofertas de empleo",
+                "description": "Listado paginado de ofertas aprobadas con filtros de búsqueda, ubicación, categoría y orden.",
+                "operationId": "ofertasIndex",
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Búsqueda por título, lugar o tipo de trabajo.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "titulo",
+                        "in": "query",
+                        "description": "Filtro parcial por título.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "ubicacion",
+                        "in": "query",
+                        "description": "Filtro parcial por lugar.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "categoria",
+                        "in": "query",
+                        "description": "Categoría exacta del empleo (se guarda en tipo_trabajo).",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "tipo_trabajo",
+                        "in": "query",
+                        "description": "Alias de categoria.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "recientes",
+                        "in": "query",
+                        "description": "Sólo ofertas de los últimos 30 días.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "orden",
+                        "in": "query",
+                        "description": "Orden del listado.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "recientes",
+                                "antiguos",
+                                "salario",
+                                "salario_asc"
+                            ],
+                            "default": "recientes"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Número de página.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "default": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Elementos por página (máximo 50).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50,
+                            "default": 9
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Listado paginado de ofertas aprobadas.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Oferta"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Ofertas"
+                ],
+                "summary": "Publicar una oferta (empleador con correo verificado)",
+                "description": "Crea la oferta en estado pendiente; quedará visible cuando el administrador la apruebe. Acepta JSON o multipart/form-data si se adjunta imagen.",
+                "operationId": "ofertasStore",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OfertaInput"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OfertaInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Oferta registrada y pendiente de aprobación.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Oferta"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Sólo empleadores con correo verificado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Error de validación.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "The given data was invalid.",
+                                    "errors": {
+                                        "fecha_limite": [
+                                            "La fecha límite debe ser hoy o una fecha futura."
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/ofertas/{oferta}": {
+            "get": {
+                "tags": [
+                    "Ofertas"
+                ],
+                "summary": "Ver una oferta",
+                "description": "Las ofertas aprobadas son públicas; las pendientes o rechazadas sólo las ve su dueño o un administrador con token.",
+                "operationId": "ofertasShow",
+                "parameters": [
+                    {
+                        "name": "oferta",
+                        "in": "path",
+                        "description": "Identificador de la oferta.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Oferta encontrada.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Oferta"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La oferta no existe o no está publicada.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "tags": [
+                    "Ofertas"
+                ],
+                "summary": "Actualizar una oferta con PUT",
+                "description": "Sólo el dueño de la oferta o un administrador. Si la edita el empleador, vuelve a estado pendiente.",
+                "operationId": "ofertasUpdatePut",
+                "parameters": [
+                    {
+                        "name": "oferta",
+                        "in": "path",
+                        "description": "Identificador de la oferta.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OfertaInput"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OfertaInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Oferta actualizada.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Oferta"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "No puedes gestionar ofertas de otro empleador.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La oferta no existe.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Datos inválidos.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "patch": {
+                "tags": [
+                    "Ofertas"
+                ],
+                "summary": "Actualizar una oferta con PATCH",
+                "description": "Mismo comportamiento que PUT.",
+                "operationId": "ofertasUpdatePatch",
+                "parameters": [
+                    {
+                        "name": "oferta",
+                        "in": "path",
+                        "description": "Identificador de la oferta.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OfertaInput"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OfertaInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Oferta actualizada.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Oferta"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "No puedes gestionar ofertas de otro empleador.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La oferta no existe.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Datos inválidos.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Ofertas"
+                ],
+                "summary": "Eliminar una oferta",
+                "description": "Sólo el dueño de la oferta o un administrador.",
+                "operationId": "ofertasDestroy",
+                "parameters": [
+                    {
+                        "name": "oferta",
+                        "in": "path",
+                        "description": "Identificador de la oferta.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Oferta eliminada correctamente.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiSuccess"
+                                },
+                                "example": {
+                                    "success": true,
+                                    "message": "Oferta eliminada correctamente."
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "No puedes gestionar ofertas de otro empleador.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La oferta no existe.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/empleos/recientes": {
+            "get": {
+                "tags": [
+                    "Ofertas"
+                ],
+                "summary": "Últimos empleos (alias de /api/ofertas/recientes)",
+                "operationId": "empleosRecientes",
+                "parameters": [
+                    {
+                        "name": "limite",
+                        "in": "query",
+                        "description": "Cantidad de empleos (máximo 50).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50,
+                            "default": 10
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Empleos recientes.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Oferta"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/empleos": {
+            "get": {
+                "tags": [
+                    "Ofertas"
+                ],
+                "summary": "Listar empleos (alias de /api/ofertas)",
+                "operationId": "empleosIndex",
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Búsqueda por título, lugar o tipo de trabajo.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "ubicacion",
+                        "in": "query",
+                        "description": "Filtro parcial por lugar.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "categoria",
+                        "in": "query",
+                        "description": "Categoría exacta del empleo.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "recientes",
+                        "in": "query",
+                        "description": "Sólo empleos de los últimos 30 días.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "orden",
+                        "in": "query",
+                        "description": "Orden del listado.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "recientes",
+                                "antiguos",
+                                "salario",
+                                "salario_asc"
+                            ],
+                            "default": "recientes"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Número de página.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "default": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Elementos por página (máximo 50).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50,
+                            "default": 9
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Listado paginado de empleos.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Oferta"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/empleos/{oferta}": {
+            "get": {
+                "tags": [
+                    "Ofertas"
+                ],
+                "summary": "Ver un empleo (alias de /api/ofertas/{oferta})",
+                "operationId": "empleosShow",
+                "parameters": [
+                    {
+                        "name": "oferta",
+                        "in": "path",
+                        "description": "Identificador de la oferta.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Empleo encontrado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Oferta"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "El empleo no existe o no está publicado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/oportunidades/recientes": {
+            "get": {
+                "tags": [
+                    "Oportunidades"
+                ],
+                "summary": "Últimas oportunidades publicadas",
+                "operationId": "oportunidadesRecientes",
+                "parameters": [
+                    {
+                        "name": "limite",
+                        "in": "query",
+                        "description": "Cantidad de oportunidades (máximo 50).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50,
+                            "default": 10
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Oportunidades recientes.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Oportunidad"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/oportunidades": {
+            "get": {
+                "tags": [
+                    "Oportunidades"
+                ],
+                "summary": "Listar oportunidades",
+                "description": "Becas, convocatorias, exámenes, prácticas, cursos, charlas y eventos publicados.",
+                "operationId": "oportunidadesIndex",
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Búsqueda por título, institución o lugar.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "tipo",
+                        "in": "query",
+                        "description": "Tipo exacto de oportunidad.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "beca",
+                                "charla",
+                                "capacitacion",
+                                "curso",
+                                "evento",
+                                "otra",
+                                "convocatoria",
+                                "examen",
+                                "practica"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "categoria",
+                        "in": "query",
+                        "description": "Alias de tipo.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "recientes",
+                        "in": "query",
+                        "description": "Sólo oportunidades de los últimos 30 días.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "orden",
+                        "in": "query",
+                        "description": "Orden del listado.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "recientes",
+                                "antiguos",
+                                "fecha",
+                                "fecha_desc"
+                            ],
+                            "default": "recientes"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Número de página.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "default": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Elementos por página (máximo 50).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50,
+                            "default": 9
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Listado paginado de oportunidades publicadas.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Oportunidad"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Administración"
+                ],
+                "summary": "Crear una oportunidad (sólo administrador)",
+                "operationId": "oportunidadesStore",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OportunidadInput"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OportunidadInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Oportunidad creada.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Oportunidad"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Sólo el administrador puede crear oportunidades.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Datos inválidos.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/oportunidades/{oportunidad}": {
+            "get": {
+                "tags": [
+                    "Oportunidades"
+                ],
+                "summary": "Ver una oportunidad",
+                "description": "Los borradores sólo son visibles para un administrador autenticado.",
+                "operationId": "oportunidadesShow",
+                "parameters": [
+                    {
+                        "name": "oportunidad",
+                        "in": "path",
+                        "description": "Identificador de la oportunidad.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Oportunidad encontrada.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Oportunidad"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La oportunidad no existe o no está publicada.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "tags": [
+                    "Administración"
+                ],
+                "summary": "Actualizar una oportunidad con PUT (sólo administrador)",
+                "operationId": "oportunidadesUpdatePut",
+                "parameters": [
+                    {
+                        "name": "oportunidad",
+                        "in": "path",
+                        "description": "Identificador de la oportunidad.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OportunidadInput"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OportunidadInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Oportunidad actualizada.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Oportunidad"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Sólo el administrador puede modificar oportunidades.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La oportunidad no existe.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Datos inválidos.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "patch": {
+                "tags": [
+                    "Administración"
+                ],
+                "summary": "Actualizar una oportunidad con PATCH (sólo administrador)",
+                "description": "Mismo comportamiento que PUT.",
+                "operationId": "oportunidadesUpdatePatch",
+                "parameters": [
+                    {
+                        "name": "oportunidad",
+                        "in": "path",
+                        "description": "Identificador de la oportunidad.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OportunidadInput"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OportunidadInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Oportunidad actualizada.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Oportunidad"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Sólo el administrador puede modificar oportunidades.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La oportunidad no existe.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Datos inválidos.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Administración"
+                ],
+                "summary": "Eliminar una oportunidad (sólo administrador)",
+                "operationId": "oportunidadesDestroy",
+                "parameters": [
+                    {
+                        "name": "oportunidad",
+                        "in": "path",
+                        "description": "Identificador de la oportunidad.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Oportunidad eliminada correctamente.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiSuccess"
+                                },
+                                "example": {
+                                    "success": true,
+                                    "message": "Oportunidad eliminada correctamente."
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Sólo el administrador puede eliminar oportunidades.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La oportunidad no existe.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/auth/register": {
+            "post": {
+                "tags": [
+                    "Autenticación"
+                ],
+                "summary": "Registrar un empleador o postulante",
+                "description": "Crea la cuenta y devuelve un token de Sanctum listo para usar. El rol administrador no puede crearse por API. La respuesta 201 incluye el usuario y el token.",
+                "operationId": "authRegister",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RegisterInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Cuenta creada correctamente.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/AuthData"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Error de validación (correo duplicado, contraseña débil, rol no permitido, etc.).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Ya existe una cuenta registrada con ese correo electrónico.",
+                                    "errors": {
+                                        "email": [
+                                            "Ya existe una cuenta registrada con ese correo electrónico."
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/auth/login": {
+            "post": {
+                "tags": [
+                    "Autenticación"
+                ],
+                "summary": "Iniciar sesión y obtener un token Bearer",
+                "description": "Verifica el correo y la contraseña y devuelve un token personal de Sanctum. Envía ese valor en la cabecera Authorization de las rutas protegidas.",
+                "operationId": "authLogin",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LoginInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Sesión iniciada correctamente.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/AuthData"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                },
+                                "example": {
+                                    "success": true,
+                                    "message": "Sesión iniciada correctamente.",
+                                    "data": {
+                                        "user": {
+                                            "id": 7,
+                                            "name": "María Torres",
+                                            "email": "maria@example.com",
+                                            "role": "postulante"
+                                        },
+                                        "token": "12|Xy9kPq3sT5vW7zA1bC2dE3fG4hI5jK6lM7nO8pQ9",
+                                        "token_type": "Bearer"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Credenciales incorrectas.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Las credenciales no coinciden con nuestros registros."
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Faltan campos obligatorios o el formato es inválido.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/auth/me": {
+            "get": {
+                "tags": [
+                    "Autenticación"
+                ],
+                "summary": "Perfil del usuario autenticado",
+                "operationId": "authMe",
+                "responses": {
+                    "200": {
+                        "description": "Perfil obtenido correctamente.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/User"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Token ausente o inválido.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/auth/logout": {
+            "post": {
+                "tags": [
+                    "Autenticación"
+                ],
+                "summary": "Cerrar sesión y revocar el token actual",
+                "description": "Revoca únicamente el token utilizado en esta petición.",
+                "operationId": "authLogout",
+                "responses": {
+                    "200": {
+                        "description": "Sesión cerrada correctamente.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiSuccess"
+                                },
+                                "example": {
+                                    "success": true,
+                                    "message": "Sesión cerrada correctamente."
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Token ausente o inválido.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/user": {
+            "get": {
+                "tags": [
+                    "Autenticación"
+                ],
+                "summary": "Usuario autenticado (compatibilidad con Sanctum)",
+                "operationId": "authUser",
+                "responses": {
+                    "200": {
+                        "description": "Usuario autenticado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/User"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Token ausente o inválido.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/postulaciones": {
+            "get": {
+                "tags": [
+                    "Postulaciones"
+                ],
+                "summary": "Listar postulaciones según el rol",
+                "description": "El postulante ve sólo sus postulaciones; el empleador las de sus propias ofertas; el administrador las ve todas.",
+                "operationId": "postulacionesIndex",
+                "parameters": [
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Elementos por página (máximo 50).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50,
+                            "default": 10
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Número de página.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "default": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Listado paginado de postulaciones.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Postulacion"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/postulaciones/{postulacion}": {
+            "get": {
+                "tags": [
+                    "Postulaciones"
+                ],
+                "summary": "Ver una postulación",
+                "description": "Accesible para el autor de la postulación, el dueño de la oferta y el administrador.",
+                "operationId": "postulacionesShow",
+                "parameters": [
+                    {
+                        "name": "postulacion",
+                        "in": "path",
+                        "description": "Identificador de la postulación.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Postulación encontrada.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Postulacion"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "No tienes permiso para consultar esta postulación.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La postulación no existe.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/ofertas/{oferta}/postulaciones": {
+            "post": {
+                "tags": [
+                    "Postulaciones"
+                ],
+                "summary": "Postularse a una oferta (postulante con correo verificado)",
+                "description": "Sólo se puede postular a ofertas aprobadas y no se permiten postulaciones duplicadas. La postulación inicia en estado pendiente.",
+                "operationId": "ofertasPostular",
+                "parameters": [
+                    {
+                        "name": "oferta",
+                        "in": "path",
+                        "description": "Identificador de la oferta.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PostulacionInput"
+                            }
+                        }
+                    },
+                    "required": false
+                },
+                "responses": {
+                    "201": {
+                        "description": "Postulación enviada correctamente.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Postulacion"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Sólo postulantes con correo verificado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "La oferta no está aprobada, ya existe una postulación tuya o el mensaje es inválido.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "message": "Ya te postulaste a esta oferta. No se permiten postulaciones duplicadas.",
+                                    "errors": {
+                                        "oferta_id": [
+                                            "Ya existe una postulación tuya para esta oferta."
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/ofertas/{oferta}/postulantes": {
+            "get": {
+                "tags": [
+                    "Postulaciones"
+                ],
+                "summary": "Listar los postulantes de una oferta",
+                "description": "Accesible para el empleador dueño de la oferta y para el administrador.",
+                "operationId": "ofertasPostulantes",
+                "parameters": [
+                    {
+                        "name": "oferta",
+                        "in": "path",
+                        "description": "Identificador de la oferta.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Elementos por página (máximo 50).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50,
+                            "default": 15
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Número de página.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "default": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Listado paginado de postulaciones de la oferta.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Postulacion"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "El rol o el dueño de la oferta no permiten esta consulta.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La oferta no existe.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/postulaciones/{postulacion}/estado": {
+            "patch": {
+                "tags": [
+                    "Postulaciones"
+                ],
+                "summary": "Evaluar una postulación con PATCH",
+                "description": "El empleador dueño de la oferta (o un administrador) cambia el estado de la candidatura.",
+                "operationId": "postulacionesEstadoPatch",
+                "parameters": [
+                    {
+                        "name": "postulacion",
+                        "in": "path",
+                        "description": "Identificador de la postulación.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EstadoPostulacionInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Estado de la postulación actualizado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Postulacion"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "No puedes gestionar postulaciones de ofertas de otro empleador.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La postulación no existe.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Estado no permitido.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "put": {
+                "tags": [
+                    "Postulaciones"
+                ],
+                "summary": "Evaluar una postulación con PUT",
+                "description": "Mismo comportamiento que PATCH.",
+                "operationId": "postulacionesEstadoPut",
+                "parameters": [
+                    {
+                        "name": "postulacion",
+                        "in": "path",
+                        "description": "Identificador de la postulación.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EstadoPostulacionInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Estado de la postulación actualizado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Postulacion"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "No puedes gestionar postulaciones de ofertas de otro empleador.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La postulación no existe.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Estado no permitido.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/ofertas/{oferta}/estado": {
+            "patch": {
+                "tags": [
+                    "Administración"
+                ],
+                "summary": "Aprobar o rechazar una oferta (sólo administrador)",
+                "operationId": "adminOfertasEstado",
+                "parameters": [
+                    {
+                        "name": "oferta",
+                        "in": "path",
+                        "description": "Identificador de la oferta.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EstadoOfertaInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Estado de la oferta actualizado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ApiSuccess"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Oferta"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Sólo el administrador puede moderar ofertas.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La oferta no existe.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Estado no permitido.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "ApiSuccess": {
+                "type": "object",
+                "description": "Formato uniforme de respuesta correcta de la API.",
+                "properties": {
+                    "success": {
+                        "type": "boolean",
+                        "example": true
+                    },
+                    "message": {
+                        "type": "string",
+                        "example": "Operación realizada correctamente."
+                    }
+                }
+            },
+            "PaginationMeta": {
+                "type": "object",
+                "description": "Metadatos de paginación incluidos en las respuestas de listado.",
+                "properties": {
+                    "current_page": {
+                        "type": "integer",
+                        "example": 1
+                    },
+                    "per_page": {
+                        "type": "integer",
+                        "example": 9
+                    },
+                    "last_page": {
+                        "type": "integer",
+                        "example": 3
+                    },
+                    "total": {
+                        "type": "integer",
+                        "example": 25
+                    },
+                    "from": {
+                        "type": "integer",
+                        "nullable": true,
+                        "example": 1
+                    },
+                    "to": {
+                        "type": "integer",
+                        "nullable": true,
+                        "example": 9
+                    }
+                }
+            },
+            "ErrorResponse": {
+                "type": "object",
+                "description": "Formato uniforme de error de la API.",
+                "properties": {
+                    "success": {
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "message": {
+                        "type": "string",
+                        "example": "Los datos enviados no son válidos."
+                    },
+                    "errors": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "example": {
+                            "email": [
+                                "El correo electrónico es obligatorio."
+                            ]
+                        }
+                    }
+                }
+            },
+            "User": {
+                "type": "object",
+                "description": "Perfil del usuario autenticado. Nunca incluye contraseña ni tokens.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 7
+                    },
+                    "name": {
+                        "type": "string",
+                        "example": "María Torres"
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "example": "maria@example.com"
+                    },
+                    "role": {
+                        "type": "string",
+                        "enum": [
+                            "admin",
+                            "empleador",
+                            "postulante"
+                        ],
+                        "example": "postulante"
+                    },
+                    "role_label": {
+                        "type": "string",
+                        "example": "Postulante"
+                    },
+                    "nombres": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "María"
+                    },
+                    "apellidos": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "Torres"
+                    },
+                    "telefono": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "987654321"
+                    },
+                    "distrito": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "Lima"
+                    },
+                    "profesion": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "Contadora"
+                    },
+                    "experiencia": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "2 años en atención al cliente"
+                    },
+                    "descripcion": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "empresa": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": null
+                    },
+                    "email_verified": {
+                        "type": "boolean",
+                        "example": true
+                    },
+                    "email_verified_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                }
+            },
+            "EmpleadorResumen": {
+                "type": "object",
+                "description": "Datos públicos mínimos del empleador (sin correo ni teléfono).",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 3
+                    },
+                    "nombre": {
+                        "type": "string",
+                        "example": "Carlos Ramírez"
+                    },
+                    "empresa": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "Textiles Andinos SAC"
+                    }
+                }
+            },
+            "Oferta": {
+                "type": "object",
+                "description": "Oferta de empleo según OfertaResource.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 12
+                    },
+                    "titulo": {
+                        "type": "string",
+                        "example": "Asistente administrativo"
+                    },
+                    "descripcion": {
+                        "type": "string",
+                        "example": "Atención al cliente y gestión de documentos."
+                    },
+                    "requisitos": {
+                        "type": "string",
+                        "example": "Estudios técnicos, manejo de Excel."
+                    },
+                    "lugar": {
+                        "type": "string",
+                        "example": "Lima"
+                    },
+                    "tipo_trabajo": {
+                        "type": "string",
+                        "example": "tiempo_completo"
+                    },
+                    "salario": {
+                        "type": "number",
+                        "format": "float",
+                        "nullable": true,
+                        "example": 1500
+                    },
+                    "fecha_limite": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true,
+                        "example": "2026-12-31"
+                    },
+                    "imagen": {
+                        "type": "string",
+                        "format": "uri",
+                        "nullable": true
+                    },
+                    "estado": {
+                        "type": "string",
+                        "enum": [
+                            "pendiente",
+                            "aprobado",
+                            "rechazado"
+                        ],
+                        "example": "aprobado"
+                    },
+                    "estado_label": {
+                        "type": "string",
+                        "example": "Aprobado"
+                    },
+                    "empleador": {
+                        "$ref": "#/components/schemas/EmpleadorResumen"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "url": {
+                        "type": "string",
+                        "format": "uri",
+                        "example": "http://localhost/ofertas/12"
+                    }
+                }
+            },
+            "Oportunidad": {
+                "type": "object",
+                "description": "Beca, convocatoria, examen, práctica, curso, charla o evento.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 5
+                    },
+                    "titulo": {
+                        "type": "string",
+                        "example": "Beca de estudios técnicos 2027"
+                    },
+                    "tipo": {
+                        "type": "string",
+                        "enum": [
+                            "beca",
+                            "charla",
+                            "capacitacion",
+                            "curso",
+                            "evento",
+                            "otra",
+                            "convocatoria",
+                            "examen",
+                            "practica"
+                        ],
+                        "example": "beca"
+                    },
+                    "tipo_label": {
+                        "type": "string",
+                        "example": "Beca"
+                    },
+                    "descripcion": {
+                        "type": "string",
+                        "example": "Cobertura completa de matrícula."
+                    },
+                    "institucion": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "Instituto Tecnológico Lima"
+                    },
+                    "fecha": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true,
+                        "example": "2027-01-15"
+                    },
+                    "lugar": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "Lima"
+                    },
+                    "enlace": {
+                        "type": "string",
+                        "format": "uri",
+                        "nullable": true
+                    },
+                    "imagen": {
+                        "type": "string",
+                        "format": "uri",
+                        "nullable": true
+                    },
+                    "estado": {
+                        "type": "string",
+                        "enum": [
+                            "publicado",
+                            "borrador"
+                        ],
+                        "example": "publicado"
+                    },
+                    "estado_label": {
+                        "type": "string",
+                        "example": "Publicado"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "url": {
+                        "type": "string",
+                        "format": "uri",
+                        "example": "http://localhost/oportunidades/5"
+                    }
+                }
+            },
+            "Publicacion": {
+                "type": "object",
+                "description": "Proyección pública unificada de una oferta o una oportunidad (portada).",
+                "properties": {
+                    "key": {
+                        "type": "string",
+                        "example": "oferta:12"
+                    },
+                    "tipo_publicacion": {
+                        "type": "string",
+                        "enum": [
+                            "oferta",
+                            "oportunidad"
+                        ],
+                        "example": "oferta"
+                    },
+                    "id": {
+                        "type": "integer",
+                        "example": 12
+                    },
+                    "categoria": {
+                        "type": "string",
+                        "example": "empleo"
+                    },
+                    "categoria_label": {
+                        "type": "string",
+                        "example": "Empleo"
+                    },
+                    "tipo_trabajo": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "Tiempo completo"
+                    },
+                    "titulo": {
+                        "type": "string",
+                        "example": "Asistente administrativo"
+                    },
+                    "descripcion": {
+                        "type": "string",
+                        "example": "Atención al cliente y gestión de documentos."
+                    },
+                    "institucion": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "Textiles Andinos SAC"
+                    },
+                    "lugar": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "Lima"
+                    },
+                    "salario": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "S/ 1,500.00"
+                    },
+                    "imagen": {
+                        "type": "string",
+                        "format": "uri",
+                        "nullable": true
+                    },
+                    "publicado_en": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "publicado_legible": {
+                        "type": "string",
+                        "example": "24/11/2026 10:30"
+                    },
+                    "publicado_relativo": {
+                        "type": "string",
+                        "example": "hace 6 días"
+                    },
+                    "fecha_limite": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true,
+                        "example": "2026-12-31"
+                    },
+                    "fecha_limite_legible": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "31/12/2026"
+                    },
+                    "estado": {
+                        "type": "string",
+                        "example": "aprobado"
+                    },
+                    "estado_label": {
+                        "type": "string",
+                        "example": "Aprobado"
+                    },
+                    "url": {
+                        "type": "string",
+                        "format": "uri"
+                    },
+                    "orden": {
+                        "type": "integer",
+                        "example": 1763980200
+                    }
+                }
+            },
+            "Postulacion": {
+                "type": "object",
+                "description": "Postulación vista por su autor, por el empleador dueño de la oferta o por un administrador.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 21
+                    },
+                    "estado": {
+                        "type": "string",
+                        "enum": [
+                            "pendiente",
+                            "revisada",
+                            "aceptada",
+                            "rechazada"
+                        ],
+                        "example": "pendiente"
+                    },
+                    "estado_label": {
+                        "type": "string",
+                        "example": "Pendiente"
+                    },
+                    "mensaje": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "Adjunto mi experiencia en el rubro."
+                    },
+                    "oferta": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer",
+                                "example": 12
+                            },
+                            "titulo": {
+                                "type": "string",
+                                "example": "Asistente administrativo"
+                            },
+                            "lugar": {
+                                "type": "string",
+                                "example": "Lima"
+                            },
+                            "estado": {
+                                "type": "string",
+                                "example": "aprobado"
+                            }
+                        }
+                    },
+                    "postulante": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer",
+                                "example": 7
+                            },
+                            "nombre": {
+                                "type": "string",
+                                "example": "María Torres"
+                            },
+                            "profesion": {
+                                "type": "string",
+                                "nullable": true,
+                                "example": "Contadora"
+                            },
+                            "distrito": {
+                                "type": "string",
+                                "nullable": true,
+                                "example": "Lima"
+                            },
+                            "email": {
+                                "type": "string",
+                                "format": "email",
+                                "example": "maria@example.com"
+                            },
+                            "telefono": {
+                                "type": "string",
+                                "nullable": true,
+                                "example": "987654321"
+                            }
+                        }
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                }
+            },
+            "AuthData": {
+                "type": "object",
+                "description": "Usuario autenticado y token personal de Sanctum.",
+                "properties": {
+                    "user": {
+                        "$ref": "#/components/schemas/User"
+                    },
+                    "token": {
+                        "type": "string",
+                        "example": "12|Xy9kPq3sT5vW7zA1bC2dE3fG4hI5jK6lM7nO8pQ9"
+                    },
+                    "token_type": {
+                        "type": "string",
+                        "example": "Bearer"
+                    }
+                }
+            },
+            "LoginInput": {
+                "type": "object",
+                "description": "Credenciales para obtener un token de API.",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "example": "maria@example.com"
+                    },
+                    "password": {
+                        "type": "string",
+                        "format": "password",
+                        "example": "Secret123!"
+                    },
+                    "device_name": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 100,
+                        "example": "Swagger UI"
+                    }
+                },
+                "required": [
+                    "email",
+                    "password"
+                ]
+            },
+            "RegisterInput": {
+                "type": "object",
+                "description": "Datos para registrar un empleador o un postulante. El rol admin no se puede crear por API.",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 255,
+                        "example": "María Torres"
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 255,
+                        "example": "maria@example.com"
+                    },
+                    "password": {
+                        "type": "string",
+                        "format": "password",
+                        "minLength": 8,
+                        "example": "Secret123!"
+                    },
+                    "password_confirmation": {
+                        "type": "string",
+                        "format": "password",
+                        "example": "Secret123!"
+                    },
+                    "role": {
+                        "type": "string",
+                        "enum": [
+                            "empleador",
+                            "postulante"
+                        ],
+                        "example": "postulante"
+                    },
+                    "telefono": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 20,
+                        "example": "987654321"
+                    },
+                    "distrito": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 150,
+                        "example": "Lima"
+                    },
+                    "profesion": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 150,
+                        "example": "Contadora"
+                    },
+                    "empresa": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 150,
+                        "example": null
+                    }
+                },
+                "required": [
+                    "name",
+                    "email",
+                    "password",
+                    "password_confirmation",
+                    "role"
+                ]
+            },
+            "OfertaInput": {
+                "type": "object",
+                "description": "Datos para publicar o actualizar una oferta de empleo.",
+                "properties": {
+                    "titulo": {
+                        "type": "string",
+                        "maxLength": 150,
+                        "example": "Asistente administrativo"
+                    },
+                    "descripcion": {
+                        "type": "string",
+                        "maxLength": 5000,
+                        "example": "Atención al cliente y gestión de documentos."
+                    },
+                    "requisitos": {
+                        "type": "string",
+                        "maxLength": 5000,
+                        "example": "Estudios técnicos, manejo de Excel."
+                    },
+                    "lugar": {
+                        "type": "string",
+                        "maxLength": 150,
+                        "example": "Lima"
+                    },
+                    "tipo_trabajo": {
+                        "type": "string",
+                        "maxLength": 100,
+                        "example": "tiempo_completo"
+                    },
+                    "salario": {
+                        "type": "number",
+                        "format": "float",
+                        "nullable": true,
+                        "minimum": 0,
+                        "example": 1500
+                    },
+                    "fecha_limite": {
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-12-31"
+                    },
+                    "imagen": {
+                        "type": "string",
+                        "format": "binary",
+                        "description": "JPG, JPEG, PNG o WEBP de hasta 2 MB (sólo multipart/form-data).",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "titulo",
+                    "descripcion",
+                    "requisitos",
+                    "lugar",
+                    "tipo_trabajo",
+                    "fecha_limite"
+                ]
+            },
+            "OportunidadInput": {
+                "type": "object",
+                "description": "Datos para crear o actualizar una oportunidad (sólo administrador).",
+                "properties": {
+                    "titulo": {
+                        "type": "string",
+                        "maxLength": 150,
+                        "example": "Beca de estudios técnicos 2027"
+                    },
+                    "tipo": {
+                        "type": "string",
+                        "enum": [
+                            "beca",
+                            "charla",
+                            "capacitacion",
+                            "curso",
+                            "evento",
+                            "otra",
+                            "convocatoria",
+                            "examen",
+                            "practica"
+                        ],
+                        "example": "beca"
+                    },
+                    "descripcion": {
+                        "type": "string",
+                        "maxLength": 5000,
+                        "example": "Cobertura completa de matrícula."
+                    },
+                    "institucion": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 150,
+                        "example": "Instituto Tecnológico Lima"
+                    },
+                    "fecha": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true,
+                        "example": "2027-01-15"
+                    },
+                    "lugar": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 150,
+                        "example": "Lima"
+                    },
+                    "enlace": {
+                        "type": "string",
+                        "format": "uri",
+                        "nullable": true,
+                        "maxLength": 255
+                    },
+                    "imagen": {
+                        "type": "string",
+                        "format": "binary",
+                        "nullable": true
+                    },
+                    "estado": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": [
+                            "publicado",
+                            "borrador"
+                        ],
+                        "example": "publicado"
+                    }
+                },
+                "required": [
+                    "titulo",
+                    "tipo",
+                    "descripcion"
+                ]
+            },
+            "PostulacionInput": {
+                "type": "object",
+                "description": "Mensaje opcional que acompaña una postulación.",
+                "properties": {
+                    "mensaje": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 2000,
+                        "example": "Adjunto mi experiencia en el rubro."
+                    }
+                }
+            },
+            "EstadoOfertaInput": {
+                "type": "object",
+                "description": "Nuevo estado de moderación de una oferta.",
+                "properties": {
+                    "estado": {
+                        "type": "string",
+                        "enum": [
+                            "pendiente",
+                            "aprobado",
+                            "rechazado"
+                        ],
+                        "example": "aprobado"
+                    }
+                },
+                "required": [
+                    "estado"
+                ]
+            },
+            "EstadoPostulacionInput": {
+                "type": "object",
+                "description": "Nuevo estado de una postulación.",
+                "properties": {
+                    "estado": {
+                        "type": "string",
+                        "enum": [
+                            "pendiente",
+                            "revisada",
+                            "aceptada",
+                            "rechazada"
+                        ],
+                        "example": "aceptada"
+                    }
+                },
+                "required": [
+                    "estado"
+                ]
+            }
+        },
+        "securitySchemes": {
+            "sanctum": {
+                "type": "http",
+                "description": "Token personal de Laravel Sanctum. Pega únicamente el token devuelto por /api/auth/login (sin la palabra Bearer).",
+                "scheme": "bearer",
+                "bearerFormat": "Sanctum"
+            }
+        }
+    },
+    "tags": [
+        {
+            "name": "Público",
+            "description": "Consultas abiertas que no requieren autenticación."
+        },
+        {
+            "name": "Autenticación",
+            "description": "Registro, inicio de sesión y perfil con tokens de Sanctum."
+        },
+        {
+            "name": "Ofertas",
+            "description": "Empleos publicados por los empleadores (tabla ofertas)."
+        },
+        {
+            "name": "Oportunidades",
+            "description": "Becas, convocatorias, exámenes, prácticas, cursos, charlas y eventos."
+        },
+        {
+            "name": "Publicaciones",
+            "description": "Vista unificada de ofertas y oportunidades para la portada."
+        },
+        {
+            "name": "Postulaciones",
+            "description": "Postulaciones de candidatos y su evaluación por el empleador."
+        },
+        {
+            "name": "Administración",
+            "description": "Moderación y gestión reservada al rol administrador."
+        }
+    ]
+}

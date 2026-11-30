@@ -262,39 +262,57 @@ function iniciarTiempoReal(seccion) {
         window.setTimeout(() => aviso.remove(), 6000);
     };
 
-    // Sólo se avisa si se pierde una conexión que ya estaba funcionando. Si
-    // Reverb no está disponible desde el inicio, la portada sigue igual de
-    // limpia y Pusher reintenta en segundo plano sin mostrar errores.
-    let conexionEstablecida = false;
+    // El indicador refleja siempre el estado REAL de la conexión:
+    //   verde = conectado, amarillo = conectando/reconectando, rojo = sin conexión.
+    // Nunca se muestra "En vivo" si el WebSocket no está conectado.
+    const ESTADOS_CONEXION = {
+        connected: { clase: 'conectado', texto: 'En vivo', aviso: null },
+        connecting: { clase: 'reconectando', texto: 'Conectando…', aviso: null },
+        initialized: { clase: 'reconectando', texto: 'Conectando…', aviso: null },
+        reconnecting: {
+            clase: 'reconectando',
+            texto: 'Reconectando…',
+            aviso: 'Se perdió la conexión en tiempo real. Reintentando…',
+        },
+        disconnected: {
+            clase: 'reconectando',
+            texto: 'Reconectando…',
+            aviso: 'Se perdió la conexión en tiempo real. Reintentando…',
+        },
+        unavailable: {
+            clase: 'desconectado',
+            texto: 'Sin conexión',
+            aviso: 'No se pudo conectar con el servidor en tiempo real.',
+        },
+        failed: {
+            clase: 'desconectado',
+            texto: 'Sin conexión',
+            aviso: 'No se pudo conectar con el servidor en tiempo real.',
+        },
+    };
 
     const mostrarConexion = (estado) => {
-        if (!aviso || !indicador) {
+        if (!indicador) {
             return;
         }
 
-        if (estado === 'connected') {
-            conexionEstablecida = true;
-            aviso.hidden = true;
-            indicador.hidden = false;
-            indicador.dataset.estado = 'conectado';
-            textoIndicador.textContent = 'En vivo';
+        const detalle = ESTADOS_CONEXION[estado] || ESTADOS_CONEXION.disconnected;
 
-            return;
+        indicador.dataset.estado = detalle.clase;
+        indicador.setAttribute('aria-label', 'Tiempo real: ' + detalle.texto);
+
+        if (textoIndicador) {
+            textoIndicador.textContent = detalle.texto;
         }
 
-        if (!conexionEstablecida) {
-            // Aún no hubo conexión: no se muestra ningún aviso de error.
-            aviso.hidden = true;
-            indicador.hidden = true;
-
-            return;
+        if (aviso) {
+            if (detalle.aviso) {
+                aviso.textContent = detalle.aviso;
+                aviso.hidden = false;
+            } else {
+                aviso.hidden = true;
+            }
         }
-
-        aviso.textContent = 'Se perdió la conexión en tiempo real. Reintentando…';
-        aviso.hidden = false;
-        indicador.hidden = false;
-        indicador.dataset.estado = 'desconectado';
-        textoIndicador.textContent = 'Reconectando';
     };
 
     if (botonVerTodas) {
@@ -320,23 +338,33 @@ function iniciarTiempoReal(seccion) {
 
     aplicarVista();
 
-    const clave = import.meta.env.VITE_REVERB_APP_KEY;
-    if (!clave) {
+    const configuracion = leerConfiguracionReverb();
+
+    if (!configuracion.key) {
+        console.error('Falta REVERB_APP_KEY: el tiempo real está deshabilitado.');
         mostrarConexion('failed');
 
         return;
     }
 
+    // Sin websocket usamos el mismo hostname de la página. En otra computadora
+    // de la red esto apunta a la IP LAN del servidor, nunca a su localhost.
+    console.info('Tiempo real: conectando a', `${configuracion.scheme}://${configuracion.host}:${configuracion.port}`);
+
     let echo;
     try {
         echo = new Echo({
             broadcaster: 'reverb',
-            key: clave,
-            wsHost: import.meta.env.VITE_REVERB_HOST || window.location.hostname,
-            wsPort: Number(import.meta.env.VITE_REVERB_PORT || 80),
-            wssPort: Number(import.meta.env.VITE_REVERB_PORT || 443),
-            forceTLS: (import.meta.env.VITE_REVERB_SCHEME || 'https') === 'https',
+            key: configuracion.key,
+            wsHost: configuracion.host,
+            wsPort: configuracion.port,
+            wssPort: configuracion.port,
+            forceTLS: configuracion.scheme === 'https',
             enabledTransports: ['ws', 'wss'],
+            disableStats: true,
+            // Pusher-js reintenta automáticamente con espera progresiva.
+            activityTimeout: 30000,
+            pongTimeout: 15000,
         });
     } catch (error) {
         console.error('No se pudo inicializar Laravel Echo:', error);
@@ -345,14 +373,23 @@ function iniciarTiempoReal(seccion) {
         return;
     }
 
-    if (typeof echo.connector?.onConnectionChange === 'function') {
+    const conexion = echo.connector?.pusher?.connection;
+
+    if (conexion) {
+        conexion.bind('state_change', (estados) => mostrarConexion(estados.current));
+        mostrarConexion(conexion.state);
+    } else if (typeof echo.connector?.onConnectionChange === 'function') {
         echo.connector.onConnectionChange(mostrarConexion);
         mostrarConexion(echo.connector.connectionStatus());
-    } else if (echo.connector?.pusher?.connection) {
-        echo.connector.pusher.connection.bind('state_change', (estados) => {
-            mostrarConexion(estados.current);
-        });
     }
+
+    // Al volver del modo suspensión o cambiar de red, se fuerza un intento
+    // inmediato en lugar de esperar la siguiente reconexión programada.
+    window.addEventListener('online', () => {
+        if (conexion && conexion.state !== 'connected') {
+            conexion.connect();
+        }
+    });
 
     echo.channel('publicaciones')
         .listen('.publicacion.publicada', (evento) => {
@@ -379,6 +416,42 @@ function iniciarTiempoReal(seccion) {
         });
 
     window.Echo = echo;
+}
+
+/**
+ * Lee la configuración del WebSocket desde las etiquetas <meta> que renderiza
+ * Laravel en cada petición. Así un cambio de IP LAN o de puerto no exige
+ * recompilar Vite: basta con recargar la página.
+ */
+function leerConfiguracionReverb() {
+    const meta = (nombre) =>
+        document.querySelector(`meta[name="${nombre}"]`)?.content?.trim() || '';
+
+    const esHostLocal = (host) =>
+        ['localhost', '127.0.0.1', '::1', '0.0.0.0'].includes(host.toLowerCase());
+
+    const hostPagina = window.location.hostname || 'localhost';
+    const hostConfigurado = meta('emplea-reverb-host');
+
+    // Un host fijo distinto de localhost sirve tal cual. Un "localhost"
+    // incrustado no: en otra computadora apuntaría a esa computadora y no al
+    // servidor. En ese caso se usa el hostname real de la página.
+    const host = hostConfigurado && !(esHostLocal(hostConfigurado) && !esHostLocal(hostPagina))
+        ? hostConfigurado
+        : hostPagina;
+
+    const clave = meta('emplea-reverb-key') || import.meta.env.VITE_REVERB_APP_KEY || '';
+    const puerto = Number(meta('emplea-reverb-port') || import.meta.env.VITE_REVERB_PORT || 8080);
+    const esquemaConfigurado = meta('emplea-reverb-scheme').toLowerCase();
+    const esquema = esquemaConfigurado
+        || (window.location.protocol === 'https:' ? 'https' : 'http');
+
+    return {
+        key: clave,
+        host,
+        port: Number.isFinite(puerto) && puerto > 0 ? puerto : 8080,
+        scheme: esquema,
+    };
 }
 
 function iconoPorCategoria(categoria) {

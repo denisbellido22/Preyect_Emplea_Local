@@ -4,6 +4,18 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    {{--
+        Configuración del WebSocket resuelta en tiempo de ejecución.
+        El navegador usa por defecto el mismo hostname con el que abrió la
+        aplicación (localhost o la IP LAN), así que no hay ninguna IP fija
+        incrustada en el bundle de JavaScript. REVERB_PUBLIC_* sólo es
+        necesario si el servidor WebSocket vive en otro host o detrás de un
+        proxy con otro puerto/esquema.
+    --}}
+    <meta name="emplea-reverb-key" content="{{ config('broadcasting.connections.reverb.key') }}">
+    <meta name="emplea-reverb-host" content="{{ config('reverb.public.host') }}">
+    <meta name="emplea-reverb-port" content="{{ config('reverb.public.port') }}">
+    <meta name="emplea-reverb-scheme" content="{{ config('reverb.public.scheme') }}">
     <title>@yield('title', __('Inicio')) · EMPLEA LOCAL</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
@@ -212,24 +224,39 @@
         .section-count { font-size: .8rem; color: #64748b; }
         .live-indicator {
             display: inline-flex; align-items: center; gap: .4rem;
-            font-size: .76rem; font-weight: 700; color: #047857;
-            background: #ecfdf5; border: 1px solid #a7f3d0;
+            font-size: .76rem; font-weight: 700; color: #92400e;
+            background: #fffbeb; border: 1px solid #fde68a;
             padding: .32rem .65rem; border-radius: 999px;
         }
         .live-dot {
-            width: 8px; height: 8px; border-radius: 50%; background: #10b981;
-            box-shadow: 0 0 0 0 rgba(16, 185, 129, .65); animation: livePulse 1.9s infinite;
+            width: 8px; height: 8px; border-radius: 50%; background: #f59e0b;
+            animation: livePulse 1.9s infinite;
         }
+        /* Verde: WebSocket conectado. */
+        .live-indicator[data-estado="conectado"] {
+            color: #047857; background: #ecfdf5; border-color: #a7f3d0;
+        }
+        .live-indicator[data-estado="conectado"] .live-dot {
+            background: #10b981;
+            box-shadow: 0 0 0 0 rgba(16, 185, 129, .65);
+        }
+        /* Amarillo: conectando o reintentando la conexión. */
+        .live-indicator[data-estado="reconectando"] .live-dot {
+            background: #f59e0b;
+            box-shadow: 0 0 0 0 rgba(245, 158, 11, .55);
+            animation: livePulse 1.2s infinite;
+        }
+        /* Rojo: sin conexión con el servidor WebSocket. */
         .live-indicator[data-estado="desconectado"] {
-            color: #92400e; background: #fffbeb; border-color: #fde68a;
+            color: #991b1b; background: #fef2f2; border-color: #fecaca;
         }
         .live-indicator[data-estado="desconectado"] .live-dot {
-            background: #f59e0b; animation: none;
+            background: #ef4444; animation: none; box-shadow: none;
         }
         @keyframes livePulse {
-            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, .55); }
-            70% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+            0% { box-shadow: 0 0 0 0 currentColor; }
+            70% { box-shadow: 0 0 0 7px transparent; }
+            100% { box-shadow: 0 0 0 0 transparent; }
         }
         .realtime-alert {
             background: #fffbeb; border: 1px solid #fde68a; color: #92400e;

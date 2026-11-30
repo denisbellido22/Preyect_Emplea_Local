@@ -17,6 +17,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Dirección pública del WebSocket (la que usa el navegador)
+    |--------------------------------------------------------------------------
+    |
+    | Se envía al frontend en etiquetas <meta> y NO se compila dentro de los
+    | recursos Vite. Si REVERB_PUBLIC_HOST está vacío, JavaScript usa el mismo
+    | hostname con el que se abrió la página: funciona con localhost y con la IP
+    | LAN sin editar código ni reconstruir el frontend.
+    |
+    | REVERB_HOST sigue siendo la dirección INTERNA que usa Laravel para
+    | publicar eventos (por ejemplo "reverb" dentro de Docker).
+    */
+    'public' => [
+        'host' => env('REVERB_PUBLIC_HOST', ''),
+        'port' => (int) env('REVERB_PUBLIC_PORT', env('REVERB_PORT', 8080)),
+        'scheme' => env('REVERB_PUBLIC_SCHEME', ''),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Reverb Servers
     |--------------------------------------------------------------------------
     |

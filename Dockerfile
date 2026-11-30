@@ -18,7 +18,9 @@ COPY public ./public
 # La clave debe coincidir con REVERB_APP_KEY y el host/puerto es la dirección
 # PÚBLICA que usa el navegador (no la dirección interna del contenedor).
 ARG VITE_REVERB_APP_KEY=emplea-local-key
-ARG VITE_REVERB_HOST=localhost
+# Vacío a propósito: el frontend usa window.location.hostname en tiempo de
+# ejecución, de modo que la misma imagen funciona con localhost o con la IP LAN.
+ARG VITE_REVERB_HOST=
 ARG VITE_REVERB_PORT=8080
 ARG VITE_REVERB_SCHEME=http
 
@@ -30,9 +32,10 @@ ENV VITE_REVERB_APP_KEY=$VITE_REVERB_APP_KEY \
 RUN npm run build
 
 ###############################################################################
-# Etapa 2: aplicación Laravel 12 sobre PHP 8.3 (compatible con composer.json)
+# Etapa 2: aplicación Laravel 12 sobre PHP 8.4
+# (composer.lock incluye symfony/type-info 8.x, que exige PHP >= 8.4.1)
 ###############################################################################
-FROM php:8.3-fpm-alpine AS app
+FROM php:8.4-fpm-alpine AS app
 
 # Extensiones requeridas por Laravel, Sanctum, Reverb y SQLite.
 RUN apk add --no-cache \

@@ -18,9 +18,12 @@ if errorlevel 1 (
 )
 
 rem Si el puerto 8080 ya esta escuchando, no se levanta un segundo proceso.
+rem Esto incluye el contenedor "reverb" de Docker: dos servidores Reverb en el
+rem mismo puerto hacen que unos navegadores se conecten al equivocado.
 netstat -ano | findstr ":8080" | findstr "LISTENING" >nul 2>nul
 if not errorlevel 1 (
-    echo Reverb ya esta en ejecucion ^(puerto 8080^).
+    echo El puerto 8080 ya esta ocupado ^(Docker u otro Reverb^). No se inicia otro.
+    echo Si usas Docker no necesitas este script; ejecuta: docker compose up -d
     if "%1"=="" pause
     exit /b 0
 )

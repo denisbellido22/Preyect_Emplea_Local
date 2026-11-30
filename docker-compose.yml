@@ -15,17 +15,21 @@ name: emplea-local
 x-build: &build
   context: .
   args:
-    # Dirección PÚBLICA del WebSocket para el navegador (no "reverb").
+    # Valores de respaldo compilados en el bundle. La dirección real del
+    # WebSocket se resuelve en el navegador con el hostname actual, por lo que
+    # NO se incrusta ninguna IP ni "localhost".
     VITE_REVERB_APP_KEY: ${REVERB_APP_KEY:-emplea-local-key}
-    VITE_REVERB_HOST: ${DOCKER_REVERB_HOST:-localhost}
+    VITE_REVERB_HOST: ${DOCKER_REVERB_HOST:-}
     VITE_REVERB_PORT: ${DOCKER_REVERB_PORT:-8080}
     VITE_REVERB_SCHEME: ${DOCKER_REVERB_SCHEME:-http}
 
 x-app-environment: &app-environment
   APP_ENV: ${DOCKER_APP_ENV:-local}
   APP_DEBUG: ${DOCKER_APP_DEBUG:-true}
+  # APP_URL sólo se usa para enlaces generados por consola (por ejemplo
+  # correos). No se define ASSET_URL: si apuntara a localhost, los navegadores
+  # de otras computadoras cargarían el CSS/JS desde SU propio localhost.
   APP_URL: ${DOCKER_APP_URL:-http://localhost:8000}
-  ASSET_URL: ${DOCKER_APP_URL:-http://localhost:8000}
   DB_CONNECTION: sqlite
   DB_DATABASE: /var/www/html/database/database.sqlite
   SESSION_DRIVER: database
@@ -39,6 +43,11 @@ x-app-environment: &app-environment
   # Dirección en la que Reverb escucha dentro de su propio contenedor.
   REVERB_SERVER_HOST: 0.0.0.0
   REVERB_SERVER_PORT: 8080
+  # Dirección PÚBLICA que recibe el navegador. Vacía = usar el hostname de la
+  # página (localhost o la IP LAN), sin necesidad de reconstruir la imagen.
+  REVERB_PUBLIC_HOST: ${DOCKER_REVERB_PUBLIC_HOST:-}
+  REVERB_PUBLIC_PORT: ${DOCKER_REVERB_PORT:-8080}
+  REVERB_PUBLIC_SCHEME: ${DOCKER_REVERB_SCHEME:-http}
   LOG_CHANNEL: stderr
   RUN_MIGRATIONS: "false"
   SANCTUM_STATEFUL_DOMAINS: ${DOCKER_SANCTUM_DOMAINS:-localhost:8000,127.0.0.1:8000}
